@@ -201,3 +201,31 @@ class PlacementTopicTests(unittest.TestCase):
     def test_bundled_placement_ships_topics(self):
         errors, *_ = audit(strict_reviews=False, run_exercises=False)
         self.assertEqual([error for error in errors if 'Placement' in error], [])
+
+    def test_placement_answers_are_not_the_longest_option(self):
+        """The correct option must not be the longest; guessing by length is too easy."""
+        from app.curriculum import curriculum
+        placement = curriculum()['course']['placement']
+        questions = placement.get('questions') or []
+        self.assertGreaterEqual(len(questions), 2)
+        for question in questions:
+            if question.get('type') != 'choice':
+                continue
+            options = question.get('options') or []
+            longest = max(range(len(options)), key=lambda index: len(options[index]))
+            self.assertNotEqual(
+                longest,
+                question.get('answer'),
+                f"Placement question {question.get('id')} makes the longest option the answer",
+            )
+
+    def test_placement_prompts_do_not_read_like_lesson_recalls(self):
+        """Prompts should test prior knowledge, not post-lesson recall."""
+        from app.curriculum import curriculum
+        placement = curriculum()['course']['placement']
+        for question in placement.get('questions') or []:
+            prompt = str(question.get('prompt') or '').lstrip()
+            self.assertFalse(
+                prompt.lower().startswith('lesson'),
+                f"Placement question {question.get('id')} reads like a lesson recap: {prompt}",
+            )
