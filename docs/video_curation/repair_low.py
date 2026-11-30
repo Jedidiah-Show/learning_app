@@ -1,5 +1,4 @@
 """Re-query LOW-confidence picks with goal-augmented variants and stricter relevance."""
-import json
 import re
 
 import curate_videos as CV

@@ -1,6 +1,5 @@
 """Repair pass for NO_MATCH lessons with improved queries + full re-verification."""
 import json
-import os
 import re
 import time
 
@@ -22,7 +21,6 @@ def query_variants(lesson):
     module = simplify_title(lesson['module_title'] or '')
     goal = simplify_title((lesson.get('lesson_goal') or '')[:80])
     variants = []
-    base = title
     if module:
         variants.append(f'{title} {module}')
     variants.append(title)

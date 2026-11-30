@@ -12,7 +12,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
-from docx.shared import Pt, RGBColor, Inches
+from docx.shared import Pt, RGBColor
 
 SRC = os.environ.get('CURATED_VIDEOS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'curated_videos.json'))
 OUT = os.environ.get('VIDEO_CONTENT_OUT', os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'video_content.docx')))

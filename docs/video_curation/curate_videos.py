@@ -6,7 +6,6 @@ Results are cached on disk so reruns are cheap and idempotent.
 Lessons with no qualifying video are marked NO_MATCH explicitly, never skipped.
 """
 import json
-import math
 import os
 import re
 import sys
