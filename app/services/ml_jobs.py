@@ -18,6 +18,7 @@ from app.models import MLBackgroundJob, MLJobResult, utcnow
 logger = logging.getLogger(__name__)
 
 MAX_PAYLOAD_LENGTH = 20000
+MAX_CORRELATION_LENGTH = 64
 ACTIVE_STATUSES = frozenset({'queued', 'running'})
 TERMINAL_STATUSES = frozenset({'succeeded', 'failed', 'dead_letter', 'cancelled'})
 QUEUE_LIMIT = 20
@@ -27,11 +28,19 @@ class MLJobError(ValueError):
     """Validation error with a stable code for HTTP mapping."""
 
 
-def enqueue_ml_job(user_id, job_type, job_key, payload, module_id=None):
+def _bounded_correlation_id(value):
+    if not isinstance(value, str):
+        return None
+    return value.strip()[:MAX_CORRELATION_LENGTH] or None
+
+
+def enqueue_ml_job(user_id, job_type, job_key, payload, module_id=None, correlation_id=None):
     """Create or reuse one bounded ML job for a learner.
 
     Idempotent on ``(user_id, job_key)`` — retries by a client never create a
-    second job, and different learners may safely reuse the same key.
+    second job, and different learners may safely reuse the same key. A bounded
+    correlation id travels with the job so web, queue and worker logs can be
+    tied to the same request.
     """
     if not isinstance(job_type, str) or job_type not in {'ml_dataset_profile', 'ml_metrics_compare'}:
         raise MLJobError('unknown job_type')
@@ -55,6 +64,7 @@ def enqueue_ml_job(user_id, job_type, job_key, payload, module_id=None):
         job_key=job_key, job_type=job_type, user_id=user_id,
         module_id=module_id, payload=serialized, status='queued',
         available_at=utcnow(),
+        correlation_id=_bounded_correlation_id(correlation_id),
     )
     db.session.add(job)
     try:
@@ -74,7 +84,8 @@ def job_status(job_id, user_id):
     return {
         'id': job.id, 'job_type': job.job_type, 'status': job.status,
         'progress_pct': job.progress_pct, 'attempts': job.attempts,
-        'module_id': job.module_id, 'last_error': job.last_error,
+        'module_id': job.module_id, 'correlation_id': job.correlation_id,
+        'last_error': job.last_error,
         'result': json.loads(result.result_json) if result else None,
         'created_at': job.created_at.isoformat() if job.created_at else None,
         'completed_at': job.completed_at.isoformat() if job.completed_at else None,

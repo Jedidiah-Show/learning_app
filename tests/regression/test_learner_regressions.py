@@ -6,7 +6,10 @@ from werkzeug.security import generate_password_hash
 import pytest
 
 from app import db
-from app.models import CoursePlan, LessonCompletion, Quiz, QuizResult, User
+from app.models import (
+    CoursePlan, FoundationLessonProgress, LessonCompletion, Quiz, QuizResult,
+    User,
+)
 
 
 pytestmark = pytest.mark.regression
@@ -57,6 +60,10 @@ def test_lesson_completion_and_progress_remain_intact(regression_app, client, le
             user_id=learner, lesson_id=lesson_id
         ).one()
         assert completion.completed is True
+        if lesson_id.startswith('sf.'):
+            assert FoundationLessonProgress.query.filter_by(
+                user_id=learner, lesson_id=lesson_id
+            ).one()
     assert client.get('/progress').status_code == 200
     assert client.get('/').status_code == 200
 

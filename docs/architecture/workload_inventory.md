@@ -33,6 +33,7 @@ CodeMirror editing  quiz check, metadata    RAG embedding, eval      isolated te
 | **Client Code Execution** | Client Runtime | Learner Browser (Pyodide 0.26) | Instant (Client CPU) | Learner browser tab | Web process completely untouched |
 | **AI Document Ingestion** | Async Job | AI Worker (`ai_worker.py`) | 5–60 s | Background job retry | Bounded job queue (`ai_background_job`) |
 | **AI Project Review / Eval**| Async Job | AI Worker (`ai_worker.py`) | 10–90 s | Background job retry | Lease timeout (300s); max retries 3 |
+| **ML Dataset Profile / Metric Compare** | Async Job | ML Worker (`ml_worker.py`) | Bounded Python compute | Background job retry | Independent `ml_background_job` queue; stale lease 600s (ADR-021) |
 | **Arena Code Execution** | Isolated Container | Judge Worker (`judge_worker.py`)| 1–10 s | Sandbox container | Clamped CPU (1.0), RAM (256MB), rlimit |
 | **Queue Maintenance** | Scheduled Pass | Scheduler (`scheduler.py`) | 50–200 ms | Stale lease reclaim | Single scheduler lock |
 
@@ -56,7 +57,9 @@ Workloads submitted to execution workers are bounded by server-enforced profiles
    * Limits: 1.0 vCPU, 512 MB RAM, 20s execution timeout.
    * Network: Disabled.
 4. **`container_ml`**
-   * Status: Declared; gated behind dedicated ML worker deployment.
+   * Status: Declared; heavier container/GPU execution remains gated on a
+     verified container-capable host. Current ML jobs use bounded pure-Python
+     handlers in `ruach-ml-worker` (ADR-021); live deployment is owner-gated.
    * Limits: 2.0 vCPU, 1024 MB RAM, 60s execution timeout.
 5. **`gpu_training`**
    * Status: Declared; disabled until managed GPU infrastructure is connected.

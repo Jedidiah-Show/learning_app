@@ -12,7 +12,7 @@ so a reviewer can verify coverage without renumbering published records.
 | ADR-003 AI/ML independence | ADR-003 (see `ARCHITECTURE_DECISIONS.md`), `app/domains/ai_engineering/`, `app/domains/machine_learning/` | Covered |
 | ADR-004 Background framework selection | ADR-012 (one durable queue, not Celery) | Covered |
 | ADR-005 AI worker architecture | ADR-012, `app/workers/ai_worker.py`, `app/workers/base.py`, `M2_QUEUE_AND_DEPLOYMENT.md` | Covered |
-| ADR-006 ML worker architecture | **ADR-020 below** — deferred, not yet an independent process | Decision documented; milestone M5 remains open until implemented or accepted |
+| ADR-006 ML worker architecture | ADR-021 (`ARCHITECTURE_DECISIONS.md`), `app/workers/ml_worker.py`, `render.yaml` (`ruach-ml-worker`) | Supersedes deferred ADR-020; implementation present, live deployment verification owner-dependent |
 | ADR-007 Code execution isolation | ADR-015, ADR-016, ADR-019, `app/services/judge.py`, `M3_EXECUTION_ARCHITECTURE.md` | Covered |
 | ADR-008 Database ownership strategy | `docs/architecture/database_ownership.md`, ADR-014 | Covered |
 | ADR-009 Internal communication contracts | ADR-018 (worker↔core via DB + leases), `app/workers/lifecycle.py` | Covered |
@@ -20,23 +20,18 @@ so a reviewer can verify coverage without renumbering published records.
 | ADR-011 Deployment process architecture | ADR-016, ADR-019, `DEPLOYMENT_ARCHITECTURE.md`, `render.yaml` | Covered |
 | ADR-012 Future extraction criteria | `implementation_plan.md` §19, `docs/architecture/technical_debt.md` | Covered |
 
-## ADR-020 — ML workload execution remains in-process (deferred isolation)
+## ADR-020 — ML workload execution remains in-process (historical)
 
-**Status:** Accepted as a released constraint, revisitable when GPU/hosting exists.
-**Context:** Execution profiles for advanced ML and GPU workloads are declared
-in `app/execution/profiles.py`, but no ML job queue, ML worker process, or
-dedicated ML runtime exists. The web process still performs synchronous ML
-experiment work where learners request it.
-**Problem:** The architecture goal is isolated AI, ML and judge workloads,
-but declaring an ML worker with no job contract would be a cosmetic service.
-**Options:** (1) build a second queue and worker now; (2) reuse the AI queue
-for ML jobs (rejected — creates the worker monolith the release forbids);
-(3) keep ML synchronous with bounded workloads until dedicated infrastructure
-is available (chosen).
-**Decision:** No ML worker is declared in this release. ML workloads remain
-within the web process under the declared execution-profile ceilings; `M5`
-stays open until either a real isolated ML worker is deployed or an explicit
-owner-approved exception is recorded.
-**Consequences:** learner-visible ML features continue to work; the isolation
-goal is documented, not falsely claimed. `docs/RELEASE_STATUS.md` tracks this
-as the M5 exit gap.
+**Status:** Superseded by ADR-021; retained as the record of the earlier
+deferred-isolation decision.
+**Context:** At the time of the M0 audit, execution profiles for advanced ML
+and GPU workloads were declared in `app/execution/profiles.py`, but no ML job
+queue or worker existed. The web process performed synchronous ML experiment
+work where learners requested it.
+**Original decision:** Keep ML synchronous in that interim state rather than
+declare a cosmetic worker or merge ML jobs into the AI queue.
+**Supersession:** ADR-021 introduces `MLBackgroundJob`/`MLJobResult`,
+domain-owned handlers, `app/workers/ml_worker.py` and the `ruach-ml-worker`
+blueprint service. This ADR must not be cited as evidence that the current
+source lacks an ML worker. Live deployment remains a separate release gate;
+status is recorded only in `docs/RELEASE_STATUS.md`.

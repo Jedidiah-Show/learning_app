@@ -47,17 +47,20 @@ def process_one_job(app):
         job = db.session.get(MLBackgroundJob, job_id)
         if job is None or job.lease_token != lease:
             return True
-        if job.status == 'cancelled':
-            finish_job(job_id, lease, error='Cancelled before execution')
-            return True
-        try:
-            result = handle(job_id, job.job_type, job.payload)
-            finish_job(job_id, lease, result=result)
-        except (ValueError, TypeError) as error:
-            finish_job(job_id, lease, error=error)
-        except Exception as error:
-            logger.exception('ML job %s failed', job_id)
-            finish_job(job_id, lease, error=error, retry=True)
+        from app.core.observability import log_context
+        with log_context(job_id=job_id, correlation_id=job.correlation_id):
+            if job.status == 'cancelled':
+                finish_job(job_id, lease, error='Cancelled before execution')
+                return True
+            try:
+                logger.info('Dispatching ML job %s (%s)', job_id, job.job_type)
+                result = handle(job_id, job.job_type, job.payload)
+                finish_job(job_id, lease, result=result)
+            except (ValueError, TypeError) as error:
+                finish_job(job_id, lease, error=error)
+            except Exception as error:
+                logger.exception('ML job %s failed', job_id)
+                finish_job(job_id, lease, error=error, retry=True)
     return True
 
 

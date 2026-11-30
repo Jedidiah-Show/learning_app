@@ -1775,6 +1775,7 @@ class MLBackgroundJob(db.Model):
     started_at = db.Column(db.DateTime(timezone=True))
     completed_at = db.Column(db.DateTime(timezone=True))
     progress_pct = db.Column(db.Integer, nullable=False, default=0)
+    correlation_id = db.Column(db.String(64))
     last_error = db.Column(db.Text)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = db.Column(
@@ -1785,6 +1786,7 @@ class MLBackgroundJob(db.Model):
         db.Index('idx_ml_job_status_available', 'status', 'available_at'),
         db.Index('idx_ml_job_user', 'user_id'),
         db.Index('idx_ml_job_locked_at', 'locked_at'),
+        db.Index('idx_ml_job_correlation', 'correlation_id'),
     )
 
 

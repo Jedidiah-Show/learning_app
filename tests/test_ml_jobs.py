@@ -79,6 +79,56 @@ def test_ml_worker_executes_job_outside_the_request(app, user_id):
     assert queue_depth().get('queued', 0) == 0
 
 
+def test_correlation_id_is_bounded_and_returned(app, user_id):
+    job, _ = enqueue_ml_job(
+        user_id, 'ml_dataset_profile', 'corr-1', {'values': [1]},
+        correlation_id='  ml-corr-123  ',
+    )
+    assert job.correlation_id == 'ml-corr-123'
+    assert job_status(job.id, user_id)['correlation_id'] == 'ml-corr-123'
+
+    long_job, _ = enqueue_ml_job(
+        user_id, 'ml_dataset_profile', 'corr-2', {'values': [1]},
+        correlation_id='x' * 100,
+    )
+    assert long_job.correlation_id == 'x' * 64
+
+
+def test_ml_worker_binds_job_and_correlation_log_context(app, user_id):
+    from app.core.observability import get_log_context
+
+    observed = {}
+
+    def capture_context(job_id, job_type, payload):
+        observed['context'] = get_log_context()
+        return {'ok': True}
+
+    job, _ = enqueue_ml_job(
+        user_id, 'ml_dataset_profile', 'corr-worker-1', {'values': [1]},
+        correlation_id='ml-worker-corr-1',
+    )
+    with patch('app.workers.ml_worker.handle', side_effect=capture_context):
+        assert process_one_job(app) is True
+    assert observed['context'] == {
+        'job_id': str(job.id), 'correlation_id': 'ml-worker-corr-1',
+    }
+    assert get_log_context() == {}
+
+
+def test_api_enqueue_accepts_correlation_header(app, user_id):
+    client = app.test_client()
+    client.post('/login', data={
+        'username': 'mlowner', 'password': 'secure-pass-123',
+    }, follow_redirects=True)
+    response = client.post('/api/ml-jobs/jobs', json={
+        'job_type': 'ml_dataset_profile', 'job_key': 'api-corr-1',
+        'payload': {'values': [1, 2, 3]},
+    }, headers={'X-Correlation-ID': 'api-corr-123'})
+    assert response.status_code == 202
+    job_id = response.get_json()['job_id']
+    assert client.get(f'/api/ml-jobs/jobs/{job_id}').get_json()['correlation_id'] == 'api-corr-123'
+
+
 def test_metrics_compare_handler_reports_winner(app, user_id):
     job, _ = enqueue_ml_job(user_id, 'ml_metrics_compare', 'compare-1', {
         'metric': 'f1', 'model_a': {'f1': 0.81}, 'model_b': {'f1': 0.77},

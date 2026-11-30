@@ -1093,14 +1093,18 @@ def support():
 @main_bp.route('/lesson/<lesson_id>')
 @login_required
 def lesson_detail(lesson_id):
-    lesson = get_lesson(lesson_id)
+    from app.pathway_scope import (
+        destination_for, is_ml, pathway_lessons,
+    )
+    # The generic lesson URL is still emitted by dashboard/progress pointers
+    # for shared-foundation and ML lessons. Resolve it against the learner's
+    # scoped catalogue instead of the AI-only bundled curriculum.
+    destination = destination_for(current_user)
+    lesson = _scoped_lesson(destination, lesson_id)
     if not lesson:
         abort(404)
     from app.learning import completed_lesson_ids, completed_project_modules
     from app.practice import practice_exercises_for_lesson
-    from app.pathway_scope import (
-        destination_for, is_ml, pathway_lessons,
-    )
     from app.models import VideoProgress
     completed = completed_lesson_ids(current_user)
     completed_projects = completed_project_modules(current_user)
@@ -1108,7 +1112,6 @@ def lesson_detail(lesson_id):
         current_user, lesson_id, completed=completed, completed_projects=completed_projects
     ):
         abort(403)
-    destination = destination_for(current_user)
     if is_ml(destination):
         from app.pathway_scope import ml_completion_state
         ml_lessons, ml_projects = ml_completion_state(current_user.id)

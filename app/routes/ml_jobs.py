@@ -1,6 +1,6 @@
 """ML-only job API (M5). Enqueues work for the independent ML worker."""
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
 
 from app.access import json_admin_required
@@ -11,6 +11,13 @@ from app.services.ml_jobs import (
 )
 
 ml_jobs_bp = Blueprint('ml_jobs', __name__, url_prefix='/api/ml-jobs')
+
+
+def _correlation_id():
+    value = request.headers.get('X-Correlation-ID')
+    if not isinstance(value, str):
+        return None
+    return value.strip()[:64] or None
 
 
 @ml_jobs_bp.route('/jobs', methods=['POST'])
@@ -27,6 +34,7 @@ def submit_job():
     try:
         job, existed = enqueue_ml_job(
             current_user.id, data.get('job_type'), job_key, payload, module_id,
+            correlation_id=_correlation_id(),
         )
     except MLJobError as error:
         return jsonify({'error': str(error)}), 400

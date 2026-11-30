@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = str(ROOT / 'migrations')
 # First revision: the shape a pre-architecture deployment actually had.
 LEGACY_REVISION = 'b5855622047f'
-HEAD_REVISION = 'n9p0q1r2s3t4'
 
 pytestmark = [pytest.mark.migration]
 
@@ -30,6 +29,13 @@ def _script_directory():
     config = Config()
     config.set_main_option('script_location', MIGRATIONS)
     return ScriptDirectory.from_config(config)
+
+
+def _single_head():
+    """Return the repository head, failing loudly if the graph has diverged."""
+    heads = _script_directory().get_heads()
+    assert len(heads) == 1, f'multiple migration heads: {heads}'
+    return heads[0]
 
 
 def _seed_legacy_rows():
@@ -82,8 +88,7 @@ def _assert_legacy_rows(stage):
 
 
 def test_repository_has_one_migration_head():
-    heads = _script_directory().get_heads()
-    assert heads == [HEAD_REVISION], f'multiple migration heads: {heads}'
+    assert _single_head()
 
 
 def test_upgrade_downgrade_upgrade_preserves_legacy_data(
@@ -103,7 +108,7 @@ def test_upgrade_downgrade_upgrade_preserves_legacy_data(
 
             upgrade(directory=MIGRATIONS, revision='head')
             _assert_legacy_rows('after upgrade to head')
-            assert _script_directory().get_heads() == [HEAD_REVISION]
+            assert _script_directory().get_heads() == [_single_head()]
 
             # Equivalent of `flask db check`: a clean schema must have no
             # pending autogenerate operations. A drift exits the CLI as well.

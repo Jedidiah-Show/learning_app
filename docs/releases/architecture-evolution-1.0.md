@@ -1,12 +1,22 @@
 # RUACH LMS — Architecture Evolution 1.0 (release notes draft)
 
 **Status:** In progress. Not released until `docs/RELEASE_STATUS.md` records
-M0–M12 exit decisions and the release gate passes.
+the Architecture Evolution 1.0 closure exit decisions and the release gate
+passes.
 
 **Prior release:** 1.1.0 (Learning Intelligence & Engineering Excellence).
 This release changes structure and operations, not curriculum features. The
 learner experience must remain unchanged except for reliability, responsiveness
 and progress integrity.
+
+**Release identity:** Owner-approved tag label: **Architecture release 1.0**.
+`app/version.py` still reports `APP_VERSION = "1.1.0"`, and no Architecture
+Evolution tag exists yet; the existing tags are `m5-complete`,
+`parallel-pathways-1.0.0`, `v1.1.0` and `v2.0`. Git refs cannot contain spaces,
+so the tag must use a normalised ref (proposed `architecture-release-1.0`) with
+that label in the annotated tag message. The exact approved commit SHA and
+version bump must be recorded in `docs/RELEASE_STATUS.md` before publication.
+This draft does not claim release completion.
 
 ## What this release establishes
 
@@ -15,9 +25,11 @@ and progress integrity.
   that stay on the HTTP surface.
 - **Domain ownership** for identity, learning, AI Engineering, Machine Learning,
   assessment and workspace, enforced by `tests/test_architecture_boundaries.py`.
-- **Independent workloads** with a single durable queue (no second broker),
-  standalone AI worker and scheduler processes, and a separately executed
-  judge worker with server-selected execution profiles.
+- **Independent workloads** with one durable queue per domain (no second
+  broker), standalone AI, ML and scheduler processes declared in
+  `render.yaml`, and a separately executed judge worker with server-selected
+  execution profiles. Live deployment of each declared process is a release
+  verification gate, not implied by the blueprint.
 - **Observability** through JSON logs with `X-Request-ID`, slow-query telemetry,
   health/readiness/version endpoints, service heartbeats and an admin operations
   snapshot.
@@ -28,8 +40,10 @@ and progress integrity.
 
 - Judge submissions stay disabled until a container-capable host is deployed
   and verified (ADR-016/019). Browser-only practice keeps working.
-- ML workloads remain in-process; no ML worker is declared (ADR-020). M5 stays
-  open until an isolated ML worker is deployed or an owner-approved exception.
+- The ML queue, handlers, worker and `ruach-ml-worker` blueprint service are
+  implemented (ADR-021, superseding ADR-020), but live worker deployment,
+  hosting-plan approval and independent job-processing evidence remain
+  owner-dependent.
 - `app/models.py` and several route modules remain large; incremental
   decomposition is tracked in `docs/architecture/technical_debt.md`.
 - Live model-backed tutor evaluation needs provider credits; structural
@@ -38,7 +52,9 @@ and progress integrity.
 ## Migration and deployment
 
 - Single Alembic head is mandatory (`flask db heads`); production DDL runs only
-  through the guarded manual workflow with verified backups.
+  through the guarded manual workflow with verified backups. The approved head
+  is recorded in `docs/RELEASE_STATUS.md` only after the release commit and
+  direct-Neon check are verified; do not infer it from an uncommitted workspace.
 - `/readyz` must report `migration_current: true` and no missing tables/columns.
 - Rollback: see `docs/RELEASE_PROCESS.md` and `docs/BACKUP_AND_RECOVERY.md`.
 

@@ -1,6 +1,6 @@
 # Deployment Architecture
 
-**Date:** 2026-11-21 (updated 2026-11-25)  
+**Date:** 2026-11-21 (updated 2026-11-29)
 **Sources:** `render.yaml`, `vercel.json`, `app/core/config.py`, `wsgi.py`, `sandbox/Dockerfile`, `MIGRATION.md`, `docs/RELEASE_PROCESS.md`.
 
 ## 1. Canonical deployment
@@ -37,10 +37,12 @@ The service sleeps after roughly 15 minutes of inactivity on the free plan; `ren
 
 Database pooling is tuned in `render.yaml` (pool size 5, overflow 10, recycle 300s, connect timeout 10s). `app/core/config.py` forces `sslmode=require` for external Postgres URLs in production and normalises `postgres://` / `postgresql://` to Psycopg 3.
 
-## 4. Processes actually deployed
+## 4. Processes declared by the current blueprint
 
 `render.yaml` declares four process types; all start from `main` with
-`autoDeploy: true` and share the same Postgres/secret configuration.
+`autoDeploy: true` and share the same Postgres/secret configuration. A
+declaration is not production deployment evidence: verify each service,
+heartbeat and plan in the release record before treating it as live.
 
 | Process | Start command | Responsibility | Queue |
 |---|---|---|---|
@@ -51,9 +53,9 @@ Database pooling is tuned in `render.yaml` (pool size 5, overflow 10, recycle 30
 
 The web process never executes learner code or ML/AI jobs. All workers use
 `app/workers/lifecycle.py` for SIGTERM/SIGINT and publish heartbeats to
-`service_heartbeat`. Each process has its own restart handled by the platform;
-no shared supervisor is required on Render. Resource sizes are the free-plan
-defaults — independent scaling needs a paid plan and is an owner decision.
+`service_heartbeat`. `render.yaml` still declares `plan: free` for every
+service; hosting-plan support for background workers, restart policy and
+resource limits is an owner verification gate, not a repository fact.
 
 **Judge workload (external):** no judge worker service is declared on Render
 because the plan cannot provide the sibling Docker daemon this design requires.
@@ -68,9 +70,16 @@ worker processes; no separate gateway service is required.
 
 ## 5. Migrations and release flow
 
-- Migrations remain a guarded manual workflow; `render.yaml` deliberately has no `preDeployCommand` (see `MIGRATION.md`), so the additive M2 and M3 migrations must be applied before the AI or judge workers are started.
+- Migrations remain a guarded manual workflow; `render.yaml` deliberately has no `preDeployCommand` (see `MIGRATION.md`), so all approved migrations, including the AI, ML queue/idempotency/correlation and maintenance revisions, must be applied before workers are started.
 - `MIGRATION.md` and `docs/RELEASE_PROCESS.md` describe the Neon pooled/direct connection split and manual migration procedure.
-- `flask db heads` reports one head (currently `m2n3o4p5q6r7`, adding the independent ML queue; check the live value before deploying). The conflicting untracked `1a7665109d7c` draft was archived without being applied, and `flask db check` reports no pending operations. Historical multi-head/drift findings remain in the milestone reports; see `docs/MIGRATION_HEAD_RECONCILIATION.md` for the current state and pre-deploy gate.
+- A single intended Alembic head is mandatory. The current uncommitted
+  workspace resolves to `q5r6s7t8u9v0` with the ML-correlation revision
+  `p4q5r6s7t8u9` in its ancestry, but `flask db check` is not clean there.
+  Do not treat a documentation head or an uncommitted graph as the approved
+  release head. Verify `flask db current`, `flask db heads` and `flask db
+  check` against the approved commit and the direct Neon URL before
+  deployment; see `docs/RELEASE_STATUS.md` for the release decision and
+  `docs/MIGRATION_HEAD_RECONCILIATION.md` for earlier reconciliation history.
 - Release packaging uses `scripts/export_release_source.sh`, which exports committed source only, scans paths and content, writes a manifest and SHA-256 checksum, and fails closed.
 
 ## 6. Production safety checks in code

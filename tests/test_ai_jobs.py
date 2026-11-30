@@ -10,11 +10,11 @@ import pytest
 
 from app import create_app, db
 from app.gemini import GeminiRateLimited
-from app.models import AIBackgroundJob, AIJobResult, User, utcnow
+from app.models import AIBackgroundJob, AIJobResult, MLBackgroundJob, User, utcnow
 from app.services.ai_jobs import (
     cancel_job, enqueue_ai_job, retry_job,
 )
-from app.workers.base import process_one_job, reclaim_stale_jobs
+from app.workers.base import claim_next_job, process_one_job, reclaim_stale_jobs
 from app.workers.job_registry import register_handler
 
 
@@ -172,6 +172,21 @@ def test_cancelled_running_job_is_finalized_by_stale_reclaim(app, user_id):
     assert job.status == 'cancelled'
     assert job.completed_at is not None
     assert job.lease_token is None
+
+
+def test_ai_worker_never_claims_ml_jobs(app, user_id):
+    db.session.add(MLBackgroundJob(
+        user_id=user_id,
+        job_key='ml-1',
+        job_type='ml_dataset_profile',
+        payload='{}',
+        status='queued',
+        available_at=utcnow(),
+        max_attempts=3,
+    ))
+    db.session.commit()
+    assert claim_next_job(app) is None
+    assert MLBackgroundJob.query.filter_by(status='queued').count() == 1
 
 
 def test_enqueue_reserves_the_shared_ai_quota(app, user_id):

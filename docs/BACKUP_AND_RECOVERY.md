@@ -51,7 +51,7 @@ Perform a drill before the first production release and after any backup script 
 3. Run `python -m scripts.backup_database` against it.
 4. Modify or delete the sentinel row.
 5. Run `python -m scripts.restore_database --confirm`.
-6. Verify the sentinel row is present and record the command output in `M5_TEST_REPORT.md`.
+6. Verify the sentinel row is present and record the command output in the release evidence bundle referenced by `docs/RELEASE_STATUS.md`.
 
 The automated regression suite performs the same round trip against a temporary SQLite database. That verifies script logic, not an external Postgres host.
 
@@ -67,4 +67,4 @@ The automated regression suite performs the same round trip against a temporary 
 
 ## 5. Relationship to migration workflow
 
-`MIGRATION.md` remains authoritative for schema changes. Backups are a prerequisite, not a replacement for the guarded migration workflow. The Alembic graph now has one head, `m7n8o9p1q2r3`, and `flask db check` reports no pending operations; the conflicting `1a7665109d7c` draft is archived and unapplied. See `docs/MIGRATION_HEAD_RECONCILIATION.md` for the pre-deploy gate.
+`MIGRATION.md` remains authoritative for schema changes. Backups are a prerequisite, not a replacement for the guarded migration workflow. The Alembic head is release-specific: verify `flask db current`, `flask db heads` and `flask db check` against the approved commit and the direct Neon URL before any deploy. Earlier single-head statements in this document were true for their own revisions and are not the current release gate; `docs/RELEASE_STATUS.md` is the sole status record.

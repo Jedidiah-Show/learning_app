@@ -1,7 +1,7 @@
 # Release Process
 
 **Owner:** Engineering
-**Last reviewed:** 2026-11-10
+**Last reviewed:** 2026-11-29
 
 ## Release gates
 
@@ -29,6 +29,7 @@
    flask db upgrade
    flask db current
    flask db heads
+   flask db check
    ```
 
 4. For production database changes, first create a Neon branch or `pg_dump`.
@@ -37,12 +38,13 @@
    uses the unpooled migration URL and serializes production migration runs.
 5. Promote the reviewed commit through the configured hosting platform. Record
    the full commit SHA, deployment URL, migration revision, operator and time
-   in the release log.
+   for each deployed service (web, AI worker, ML worker and scheduler) in the
+   release log. Blueprint declarations alone are not deployment evidence.
 6. Smoke-test `/healthz`, `/readyz`, sign-in, onboarding, a lesson, saved task
    progress, practice save/restore, tutor interaction, quiz, project submission,
-   and progress. Run authenticated checks against staging or a designated
-   probe account; never use real learner accounts for automated destructive
-   tests.
+   AI/ML job submission and result retrieval, the operations dashboard, and
+   progress. Run authenticated checks against staging or a designated probe
+   account; never use real learner accounts for automated destructive tests.
 7. Check provider logs and database health after the smoke test. Keep the
    previous known-good deployment identifier and database backup until the
    release is accepted.

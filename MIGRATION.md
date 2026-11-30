@@ -266,21 +266,19 @@ unset DATABASE_URL SECRET_KEY
 Expected result: `db current` and `db heads` match. If they do not, stop and
 investigate before deploying Render code.
 
-This branch adds additive migrations (`4b7c9d1e2f30`, `5c9e1f3a7b20`, and
-`6a4d9f2b1c80`). They add the bookmark/note tables, user streak columns,
-course-project repository/demo URLs, and the learner course-plan table for a
-selected capstone and personal portfolio project. They do not drop or rename
-existing objects.
+Those earlier cutover migrations (`4b7c9d1e2f30`, `5c9e1f3a7b20`,
+`6a4d9f2b1c80`, `6d9f2a4c8b10`, and later additive revisions) add bookmark/note
+tables, user streak columns, course-project URLs, learner course plans and the
+support inbox. Architecture Evolution 1.0 closure also adds the ML queue,
+user-scoped idempotency and ML-correlation revisions. Apply every additive
+migration required by the approved commit; do not infer the target revision
+from this list. `flask db current`, `flask db heads` and `flask db check` must
+agree before deployment, and the approved revision is recorded in
+`docs/RELEASE_STATUS.md`.
 
-The support inbox adds revision `6d9f2a4c8b10`, which creates the
-`support_request` table for learner bug reports and feature suggestions. Apply
-it with the same guarded migration procedure before deploying code that exposes
-the learner support form or administrator inbox.
-
-Keep `d1a6f9c2b840` in the migration graph: the production database is stamped
-at that already-applied project-link revision. `4b7c9d1e2f30` now descends from
-it, allowing Alembic to upgrade production without stamping or rewriting the
-version table manually.
+Keep `d1a6f9c2b840` in the migration graph: the historical production database
+was stamped at that already-applied project-link revision and later revisions
+descend from it. Do not rewrite `alembic_version` manually.
 
 Do not run `flask db downgrade` against production. Do not add destructive
 migrations (`DROP`, rename, narrowing type changes) until Vercel is retired.
@@ -633,21 +631,21 @@ records untouched.
   no learner data); production databases are Neon Postgres — drills against
   Neon require the manual `db-migrate.yml` workflow.
 
-## Appendix (2026-11-23): pre-push head and drift reconciliation
+## Appendix (2026-11-23, historical): pre-push head and drift reconciliation
 
-- Current single head: **`m7n8o9p1q2r3`**, descending from M5 head
-  `k6l7m8n9o0p1`. Run `flask db heads` with the direct Neon URL and require
-  exactly this revision before `flask db upgrade` and `flask db check`.
+- At that time the single intended head was `m7n8o9p1q2r3`, descending from M5
+  head `k6l7m8n9o0p1`. Do not treat that revision as the current release head.
 - The untracked draft `1a7665109d7c` was archived, unapplied, at
   `migrations/archive/1a7665109d7c_drop_pathway_destination_column.py.disabled`;
   `course_plan.pathway_destination` is intentionally retained.
-- `m7n8o9p1q2r3` adds only model-declared objects: the Shared Foundations
+- That revision added only model-declared objects: the Shared Foundations
   progress table, missing indexes, the app-config index names and the skill
-  verification foreign key. It also corrects the legacy M5 heartbeat index
+  verification foreign key. It also corrected the legacy M5 heartbeat index
   name where necessary.
 - Fresh throwaway SQLite `upgrade head`, `flask db check` (“No new upgrade
   operations detected.”), downgrade to `k6l7m8n9o0p1` and re-upgrade all exited
   0. Evidence: `/tmp/opencode/migration_drift_reconciliation.txt`.
-- Earlier appendices record the heads and drift of their own releases. This
-  appendix is authoritative for the current deployment gate; see
-  `docs/MIGRATION_HEAD_RECONCILIATION.md`.
+- Earlier appendices record the heads and drift of their own revisions. For the
+  current release, verify `flask db current`, `flask db heads` and `flask db
+  check` against the approved commit with the direct Neon URL; the approved
+  revision and decision are recorded only in `docs/RELEASE_STATUS.md`.

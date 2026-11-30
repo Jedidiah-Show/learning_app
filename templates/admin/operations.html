@@ -46,6 +46,13 @@
     </article>
   </div>
 
+  <section class="mt-5 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="job-metrics-heading">
+    <h2 id="job-metrics-heading" class="font-bold">Job completion ({{ snapshot.job_metrics.ai.window_hours }}h)</h2>
+    <p class="mt-2 text-sm text-slate-700">AI: {{ snapshot.job_metrics.ai.completed }} completed · {{ snapshot.job_metrics.ai.failure_count }} failed · avg {{ snapshot.job_metrics.ai.average_duration_ms }} ms · max {{ snapshot.job_metrics.ai.max_duration_ms }} ms</p>
+    <p class="text-sm text-slate-700">ML: {{ snapshot.job_metrics.ml.completed }} completed · {{ snapshot.job_metrics.ml.failure_count }} failed · avg {{ snapshot.job_metrics.ml.average_duration_ms }} ms · max {{ snapshot.job_metrics.ml.max_duration_ms }} ms</p>
+    <p class="mt-2 text-xs text-slate-600">Bounded sample of persisted job timings; see raw JSON for full metrics.</p>
+  </section>
+
   <section class="mt-5 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="workers-heading">
     <h2 id="workers-heading" class="font-bold">Workers</h2>
     {% if snapshot.workers.services %}

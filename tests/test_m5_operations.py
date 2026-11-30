@@ -19,8 +19,8 @@ from app.core.observability import (
     REQUEST_ID_HEADER, JsonFormatter, reset_request_metrics, request_metrics,
 )
 from app.models import (
-    AIBackgroundJob, JudgeWorkerHeartbeat, ServiceHeartbeat, Submission, User,
-    utcnow,
+    AIBackgroundJob, JudgeWorkerHeartbeat, MLBackgroundJob, ServiceHeartbeat,
+    Submission, User, utcnow,
 )
 from app.services.operations import (
     OperationsError, evaluate_alerts, heartbeats, operations_snapshot,
@@ -123,16 +123,53 @@ class M5OperationsTests(unittest.TestCase):
         payload = response.get_json()
         for key in (
             'generated_at', 'release', 'database', 'requests', 'queues',
-            'workers', 'ai_usage_24h', 'cache', 'storage', 'alerts',
+            'job_metrics', 'workers', 'ai_usage_24h', 'cache', 'storage', 'alerts',
         ):
             self.assertIn(key, payload)
         self.assertIn('ai', payload['queues'])
         self.assertIn('judge', payload['queues'])
         self.assertIn('services', payload['workers'])
+        self.assertIn('ml', payload['job_metrics'])
         serialized = json.dumps(payload)
         self.assertNotIn('SECRET_KEY', serialized)
         self.assertNotIn('DATABASE_URL', serialized)
         self.assertNotIn('secure-pass-123', serialized)
+
+    def test_job_metrics_report_completion_failures_and_duration(self):
+        with self.app.app_context():
+            now = utcnow()
+            db.session.add(AIBackgroundJob(
+                job_key='m5-metric-ai',
+                job_type='ai_generation',
+                user_id=self.learner_id,
+                payload='{}',
+                status='failed',
+                attempts=1,
+                available_at=now - timedelta(minutes=10),
+                started_at=now - timedelta(minutes=10),
+                completed_at=now - timedelta(minutes=9),
+            ))
+            db.session.add(MLBackgroundJob(
+                job_key='m5-metric-ml',
+                job_type='ml_dataset_profile',
+                user_id=self.learner_id,
+                payload='{}',
+                status='succeeded',
+                attempts=1,
+                available_at=now - timedelta(minutes=5),
+                started_at=now - timedelta(minutes=5),
+                completed_at=now - timedelta(minutes=4),
+            ))
+            db.session.commit()
+
+            snapshot = operations_snapshot(self.app)
+            ai = snapshot['job_metrics']['ai']
+            ml = snapshot['job_metrics']['ml']
+            self.assertEqual(ai['failure_count'], 1)
+            self.assertEqual(ml['succeeded'], 1)
+            self.assertEqual(ml['failure_count'], 0)
+            self.assertGreaterEqual(ai['average_duration_ms'], 59000)
+            self.assertGreaterEqual(ml['average_duration_ms'], 59000)
 
     def test_heartbeat_is_upserted_and_staleness_is_detected(self):
         with self.app.app_context():

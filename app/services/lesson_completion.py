@@ -20,6 +20,26 @@ from app.services.lesson_state import learner_today
 from app.services.skill_passport import update_skill_progress_from_lesson
 
 
+def _lesson_for_user(user, lesson_id):
+    """Resolve any catalog lesson reachable from the learner's progress pointer."""
+    if not isinstance(lesson_id, str):
+        return None
+    from app.pathway_scope import destination_for, lesson_by_id
+
+    destination = destination_for(user)
+    lesson = lesson_by_id(destination, lesson_id)
+    if lesson is None:
+        # A legacy pointer may name a shared-foundation lesson even when the
+        # learner's active destination is a specialization.
+        lesson = lesson_by_id('shared-foundations', lesson_id)
+    if lesson is None:
+        lesson = get_lesson(lesson_id)
+    if lesson is None:
+        from app.ml_pathway import get_machine_learning_lesson
+        lesson = get_machine_learning_lesson(lesson_id)
+    return lesson
+
+
 def next_course_payload(user):
     action = next_course_action(user)
     return {
@@ -38,7 +58,7 @@ def complete_lesson_for_user(user, lesson_id: str, minutes: int = 0, *, now=None
     Returns a dict payload suitable for JSON responses. Raises ValueError for
     invalid inputs; callers handle HTTP mapping.
     """
-    lesson = get_lesson(lesson_id) if isinstance(lesson_id, str) else None
+    lesson = _lesson_for_user(user, lesson_id)
     if not lesson:
         raise LookupError('Lesson not found')
 
@@ -54,8 +74,8 @@ def complete_lesson_for_user(user, lesson_id: str, minutes: int = 0, *, now=None
     if completion is None:
         completion = LessonCompletion(
             user_id=user.id, lesson_id=lesson_id,
-            subject_id=lesson['module_id'],
-            day_number=lesson['_ordinal'],
+            subject_id=lesson.get('module_id') or str(lesson_id).rsplit('.', 1)[0],
+            day_number=lesson.get('_ordinal') or lesson.get('number') or 1,
         )
         db.session.add(completion)
     completion.completed = True
@@ -66,8 +86,19 @@ def complete_lesson_for_user(user, lesson_id: str, minutes: int = 0, *, now=None
         db.session.add(StudySession(
             user_id=user.id, session_type='lesson', date=now.date(),
             start_time=now, end_time=now, duration_minutes=minutes,
-            subjects_studied=json.dumps([lesson['module_id']]), completed=True,
+            subjects_studied=json.dumps([
+                lesson.get('module_id') or str(lesson_id).rsplit('.', 1)[0]
+            ]),
+            completed=True,
         ))
+    # Domain-specific progress must not be skipped when the generic completion
+    # API is used with a shared-foundation or ML lesson pointer.
+    if str(lesson_id).startswith('sf.') or lesson.get('source') == 'foundations':
+        from app.foundations_pathway import mark_foundation_lesson_complete
+        mark_foundation_lesson_complete(user.id, lesson_id, commit=False)
+    elif str(lesson_id).startswith('mle.') or lesson.get('source') == 'ml':
+        from app.domains.machine_learning.service import record_ml_lesson_completion
+        record_ml_lesson_completion(user.id, lesson_id)
     try:
         _today = learner_today()
         if user.last_study_date is None:

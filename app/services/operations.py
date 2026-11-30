@@ -29,6 +29,8 @@ HEARTBEAT_STATUSES = frozenset({'starting', 'online', 'degraded', 'error', 'stop
 DEFAULT_STALE_SECONDS = 300
 DEFAULT_QUEUE_ALERT_DEPTH = 50
 DEFAULT_QUEUE_ALERT_AGE_SECONDS = 600
+DEFAULT_JOB_METRIC_WINDOW_HOURS = 24
+MAX_JOB_METRIC_SAMPLE = 500
 
 
 class OperationsError(ValueError):
@@ -199,6 +201,46 @@ def judge_queue_health() -> dict:
     return {'pending': pending, 'running': running}
 
 
+def job_metrics(model, *, window_hours=None, sample_limit=MAX_JOB_METRIC_SAMPLE) -> dict:
+    """Bounded completion, failure and duration statistics for one job queue.
+
+    Durations are derived from already-persisted ``started_at`` and
+    ``completed_at`` values. No new telemetry table, broker or external metrics
+    service is introduced, and a bounded sample keeps the admin snapshot cheap.
+    """
+    window = window_hours or _config_int('JOB_METRIC_WINDOW_HOURS', DEFAULT_JOB_METRIC_WINDOW_HOURS)
+    cutoff = utcnow() - timedelta(hours=max(1, window))
+    rows = (
+        model.query
+        .filter(model.completed_at.isnot(None), model.completed_at >= cutoff)
+        .order_by(model.completed_at.desc())
+        .limit(max(1, sample_limit))
+        .all()
+    )
+    counts = {'succeeded': 0, 'failed': 0, 'dead_letter': 0, 'cancelled': 0}
+    durations_ms = []
+    for row in rows:
+        if row.status in counts:
+            counts[row.status] += 1
+        if row.started_at is not None and row.completed_at is not None:
+            elapsed = (_as_utc(row.completed_at) - _as_utc(row.started_at)).total_seconds()
+            if elapsed >= 0:
+                durations_ms.append(round(elapsed * 1000, 2))
+    return {
+        'window_hours': window,
+        'sample_size': len(rows),
+        'sample_limit': sample_limit,
+        'completed': len(rows),
+        **counts,
+        'failure_count': counts['failed'] + counts['dead_letter'],
+        'duration_sample_size': len(durations_ms),
+        'average_duration_ms': (
+            round(sum(durations_ms) / len(durations_ms), 2) if durations_ms else 0.0
+        ),
+        'max_duration_ms': max(durations_ms) if durations_ms else 0.0,
+    }
+
+
 def storage_usage() -> dict:
     count, total_bytes = db.session.query(
         db.func.count(ProjectArtifact.id),
@@ -351,6 +393,10 @@ def operations_snapshot(app=None) -> dict:
                 'ml': ml_queue_health(),
                 'judge': judge_queue_health(),
             },
+            'job_metrics': {
+                'ai': job_metrics(AIBackgroundJob),
+                'ml': job_metrics(MLBackgroundJob),
+            },
             'workers': {
                 'services': heartbeats(),
                 'judge': judge,
@@ -367,6 +413,6 @@ def operations_snapshot(app=None) -> dict:
 
 
 __all__ = [
-    'OperationsError', 'evaluate_alerts', 'heartbeats', 'operations_snapshot',
-    'record_heartbeat',
+    'OperationsError', 'evaluate_alerts', 'heartbeats', 'job_metrics',
+    'operations_snapshot', 'record_heartbeat',
 ]

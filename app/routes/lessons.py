@@ -661,7 +661,9 @@ def complete_lesson():
     if not isinstance(data, dict):
         return jsonify({'error': 'Request body must be a JSON object'}), 400
     lesson_id = data.get('lesson_id')
-    lesson = get_lesson(lesson_id) if isinstance(lesson_id, str) else None
+    # Progress pointers can now name shared-foundation or ML lessons, so use
+    # the same cross-catalogue resolver as tutor/video routes.
+    lesson, _lesson_kind = _resolve_tutor_lesson(lesson_id)
     if not lesson:
         return jsonify({'error': 'Lesson not found'}), 404
     if not lesson_is_available(current_user, lesson_id):
