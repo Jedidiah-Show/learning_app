@@ -1,6 +1,7 @@
 # RUACH LMS — Technical Debt & Architectural Risks (M0 Audit)
 
 **Date:** 2026-11-24  
+**Last reviewed:** 2026-12-01
 **Release:** Architecture Evolution 1.0  
 **Baseline Commit:** `41d1d16`
 
@@ -21,6 +22,7 @@
 | **Migration Drift in Concurrent Work** | The current uncommitted working tree fails `flask db check`; concurrent multi-model source is not part of the approved release commit. | Resolve or exclude before committing the approved source; export must be clean. | Backend maintainer | Critical for closure |
 | **Alert Delivery and Recovery Drills** | In-process and admin alerts exist; external delivery, named ownership and rehearsed recovery are not evidenced. | Use `docs/OPERATIONS_RUNBOOK.md`; decisions remain owner gates. | Operations owner | High |
 | **Performance Thresholds** | The prior load result is not an approved production benchmark. | Agree thresholds and run a staging test before release acceptance. | Performance owner / Engineering | Critical for closure |
+| **Lesson Page Project CTA vs Completion Pointer** | `course_progress()` prepends legacy 00-02 modules via `_journey_with_foundation`, while the completion payload walks the AI-specialization journey. On the last lesson of an AI module the server-rendered CTA can show "Next lesson locked" instead of the module-project link, although the completion response/JS redirects correctly. | Accepted non-blocking UX inconsistency for this release; the module-project gate itself is enforced (next module lesson returns 403) and is covered by `tests/test_learning_flows.py`. Revisit pointer alignment in a follow-up. | Backend maintainer | Low |
 
 ---
 
