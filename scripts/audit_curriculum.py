@@ -540,6 +540,16 @@ def audit(strict_reviews=False, run_exercises=True):
             for module in sf_data.get('modules') or []
             for lesson in module.get('lessons') or []
         }
+    # The ML pathway is its own canonical domain, and the shared practice
+    # catalogue carries exercises for its mle.* lessons.
+    ml_path = DATA / 'machine_learning_pathway.json'
+    if ml_path.exists():
+        ml_data = json.loads(ml_path.read_text(encoding='utf-8'))
+        known_lessons |= {
+            lesson['id']
+            for module in ml_data.get('modules') or []
+            for lesson in module.get('lessons') or []
+        }
     for exercise in exercises:
         exercise_id = exercise.get('id')
         if not exercise_id or exercise_id in seen_exercises:

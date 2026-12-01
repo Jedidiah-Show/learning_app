@@ -201,8 +201,12 @@ class IntegrationDiagnosticsTests(unittest.TestCase):
             'app.routes.calendar._run_sync',
             return_value=(Plan(), [], None, None),
         ) as run_sync:
+            # A fresh account has no confirmed specialisation, so its scoped
+            # catalog is Shared Foundations; use a lesson it can actually see.
+            from app.pathway_scope import foundation_course_modules
+            scoped_lesson = foundation_course_modules()[0]['lessons'][0]
             response = self.client.post('/api/calendar/schedule', json={
-                'lesson_id': all_lessons()[0]['id'],
+                'lesson_id': scoped_lesson['id'],
             })
         self.assertEqual(response.status_code, 200, response.get_json())
         payload = response.get_json()

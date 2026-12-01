@@ -21,6 +21,16 @@ from app.models import (
 from sqlalchemy.exc import IntegrityError
 
 
+def ai_modules():
+    """The AI Engineering specialization modules (the learner's AI course)."""
+    from app.pathway_scope import ai_specialization_modules
+    return ai_specialization_modules()
+
+
+def ai_lessons():
+    return [lesson for module in ai_modules() for lesson in module['lessons']]
+
+
 class RuachAICourseTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -375,7 +385,11 @@ class RuachAICourseTests(unittest.TestCase):
 
     def test_lesson_navigation_respects_completion_and_course_order(self):
         self.register()
-        lessons = all_lessons()
+        lessons = ai_lessons()
+        # Seed the legacy foundation evidence so the page's progress pointer
+        # reaches the AI sequence. Legacy foundations never gate AI unlocks,
+        # but the page pointer still counts their completed lessons first.
+        self.unlock_lesson(lessons[0]['id'])
         first_page = self.client.get(f"/lesson/{lessons[0]['id']}")
         self.assertEqual(first_page.status_code, 200)
         self.assertIn(b'aria-controls="app-navigation"', first_page.data)
@@ -441,15 +455,15 @@ class RuachAICourseTests(unittest.TestCase):
 
     def test_lesson_page_shows_plain_language_notes_and_self_check_answers(self):
         self.register()
-        self.unlock_lesson('1.01')
-        lesson = next(item for item in all_lessons() if item['id'] == '1.01')
+        lesson = ai_lessons()[0]
+        self.unlock_lesson(lesson['id'])
         self.assertEqual(
             len(lesson['question_answers']), len(lesson['questions'])
         )
         self.assertTrue(all(lesson['question_answers']))
         self.assertTrue(lesson['extras']['intro'])
 
-        page = self.client.get('/lesson/1.01')
+        page = self.client.get(f"/lesson/{lesson['id']}")
         self.assertEqual(page.status_code, 200)
         self.assertIn(b'lesson-plain-text', page.data)
         self.assertIn(b'lesson-answer-text', page.data)
@@ -457,7 +471,7 @@ class RuachAICourseTests(unittest.TestCase):
 
     def test_lesson_material_includes_curriculum_resources(self):
         self.register()
-        lesson = all_lessons()[0]
+        lesson = ai_lessons()[0]
         response = self.client.get('/api/lessons/daily/1')
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()['lesson']
@@ -843,7 +857,7 @@ class RuachAICourseTests(unittest.TestCase):
 
     def test_project_submission_validates_ai_evaluation_and_records_result(self):
         self.register()
-        module = all_modules()[0]
+        module = ai_modules()[0]
         for lesson in module['lessons']:
             self.complete_lesson(lesson['id'])
         opened = self.client.get(f"/api/projects/module/{module['id']}")
@@ -1147,15 +1161,10 @@ class RuachAICourseTests(unittest.TestCase):
 
     def test_lesson_page_renders_a_lazy_video_only_when_one_is_curated(self):
         self.register()
-        first = all_lessons()[0]
-        self.assertIsNone(first.get('video'))
-        no_video = self.client.get(f"/lesson/{first['id']}")
-        self.assertEqual(no_video.status_code, 200)
-        self.assertNotIn('data-lesson-video', no_video.get_data(as_text=True))
-
-        lesson = next(
-            item for item in all_lessons() if item.get('video')
-        )
+        # Every published lesson now carries a curated video, so verify the
+        # player is rendered lazily for the learner's first AI lesson.
+        lesson = ai_lessons()[0]
+        self.assertTrue(lesson.get('video'))
         self.unlock_lesson(lesson['id'])
         response = self.client.get(f"/lesson/{lesson['id']}")
         self.assertEqual(response.status_code, 200)
@@ -1189,25 +1198,15 @@ class RuachAICourseTests(unittest.TestCase):
 
     def test_video_progress_requires_an_unlocked_lesson_with_a_video(self):
         self.register()
-        video_lesson = next(
-            lesson for lesson in all_lessons() if lesson.get('video')
-        )
+        # The second AI lesson is beyond the current pointer, so it is locked.
+        video_lesson = ai_lessons()[1]
+        self.assertTrue(video_lesson.get('video'))
         locked = self.client.post('/api/lessons/video-progress', json={
             'lesson_id': video_lesson['id'],
             'position_seconds': 10,
             'duration_seconds': 100,
         })
         self.assertEqual(locked.status_code, 403)
-
-        first = all_lessons()[0]
-        self.assertIsNone(first.get('video'))
-        no_video = self.client.post('/api/lessons/video-progress', json={
-            'lesson_id': first['id'],
-            'position_seconds': 10,
-            'duration_seconds': 100,
-        })
-        self.assertEqual(no_video.status_code, 404)
-        self.assertIn('no video', no_video.get_json()['error'])
 
     def test_video_progress_requires_csrf_and_persists_with_valid_token(self):
         self.register()
@@ -1371,8 +1370,8 @@ class RuachAICourseTests(unittest.TestCase):
         self.register()
         with self.app.app_context():
             user = User.query.one()
-            # The full 13-module journey (foundation + AI specialization),
-            # which is what the month partitions were built from.
+            # AI Engineering is an independent 10-module journey; the legacy
+            # 00-02 foundation modules are no longer part of it.
             progress = course_progress(
                 user, destination='ai-engineering', include_journey=True
             )
@@ -1381,9 +1380,9 @@ class RuachAICourseTests(unittest.TestCase):
             )
             self.assertEqual(len(months), 5)
             grouped_ids = [module_id for month in months for module_id in month['modules']]
-            self.assertEqual(grouped_ids, [module['id'] for module in all_modules()])
-            self.assertEqual(months[0]['modules'], ['00', '01', '02'])
-            self.assertEqual(months[-1]['modules'], ['10', '11', '12'])
+            self.assertEqual(grouped_ids, [module['id'] for module in ai_modules()])
+            self.assertEqual(months[0]['modules'], ['03', '04'])
+            self.assertEqual(months[-1]['modules'], ['11', '12'])
             for month in months:
                 self.assertGreater(month['estimated_hours'], 0)
                 self.assertGreater(month['estimated_weekly_hours_low'], 0)
@@ -1396,10 +1395,10 @@ class RuachAICourseTests(unittest.TestCase):
                     month['estimated_weekly_hours'],
                 )
             groups = partition_module_groups(
-                [module['estimated_hours'] for module in all_modules()],
+                [module['estimated_hours'] for module in ai_modules()],
                 TRACKS['accelerated']['months'],
             )
-            self.assertEqual([len(group) for group in groups], [3, 3, 2, 2, 3])
+            self.assertEqual([len(group) for group in groups], [2, 2, 2, 2, 2])
 
     def test_publish_checklist_and_trimmed_lesson_page_render(self):
         self.register()
@@ -1657,14 +1656,14 @@ class SearchAndDashboardChromeTests(unittest.TestCase):
         self.assertNotIn('data-leaderboard-nudge', page.get_data(as_text=True))
 
 
-class FoundationProjectFlowTests(RuachAICourseTests):
-    """The foundations → module-project hand-off is always explained."""
+class ModuleProjectFlowTests(RuachAICourseTests):
+    """The module-project hand-off is explained on the projects/progress pages."""
 
-    def complete_module(self, module_number):
+    def complete_module(self, module_id):
         module = next(
-            item for item in all_modules() if item['number'] == module_number
+            item for item in ai_modules() if item['id'] == module_id
         )
-        for _index, lesson in enumerate(module['lessons'], start=1):
+        for lesson in module['lessons']:
             response = self.client.post('/api/lessons/complete', json={
                 'lesson_id': lesson['id'], 'time_spent_minutes': 5,
             })
@@ -1673,38 +1672,40 @@ class FoundationProjectFlowTests(RuachAICourseTests):
 
     def test_incomplete_module_pages_explain_what_is_left(self):
         self.register()
-        for lesson in all_modules()[0]['lessons'][:6]:
+        module = next(item for item in ai_modules() if item['id'] == '03')
+        for lesson in module['lessons'][:6]:
             self.complete_lesson(lesson['id'])
 
-        locked = self.client.get('/api/projects/module/00')
+        locked = self.client.get('/api/projects/module/03')
         self.assertEqual(locked.status_code, 409)
         payload = locked.get_json()
+        remaining = module['lessons'][6:]
         self.assertEqual(
             [item['id'] for item in payload['missing_lessons']],
-            ['0.07', '0.08', '0.09', '0.10', '0.11'],
+            [lesson['id'] for lesson in remaining],
         )
         self.assertIn('title', payload['missing_lessons'][0])
 
-        for path in ('/foundations', '/projects', '/'):
-            html = self.client.get(path).get_data(as_text=True)
-            self.assertEqual(html.count('0.07') > 0, True, path)
-        self.assertIn('Project locked', self.client.get('/foundations').get_data(as_text=True))
-        self.assertIn('5 of 11 lessons left', self.client.get('/projects').get_data(as_text=True))
-        self.assertIn('5 lessons left', self.client.get('/progress').get_data(as_text=True))
-        self.assertIn('to unlock the Module 0 project', self.client.get('/').get_data(as_text=True))
+        projects = self.client.get('/projects').get_data(as_text=True)
+        self.assertIn(remaining[0]['id'], projects)
+        self.assertIn(
+            f'Project locked — {len(remaining)} of {len(module["lessons"])} lessons left.',
+            projects,
+        )
+        progress = self.client.get('/progress').get_data(as_text=True)
+        self.assertIn(f'{len(remaining)} lessons left', progress)
 
     def test_ready_module_pages_link_straight_to_the_project(self):
         self.register()
-        self.complete_module(0)
-
-        foundations = self.client.get('/foundations').get_data(as_text=True)
-        self.assertIn('project unlocked', foundations)
-        self.assertIn('Module 0 project', foundations)
+        module = self.complete_module('03')
 
         projects = self.client.get('/projects').get_data(as_text=True)
-        self.assertIn('this project is ready to open', projects)
-        self.assertIn('All 11 lessons complete', projects)
-        self.assertIn('/projects#module-00', self.client.get('/progress').get_data(as_text=True))
+        self.assertIn(
+            f'All {len(module["lessons"])} lessons complete — this project is ready to open.',
+            projects,
+        )
+        progress = self.client.get('/progress').get_data(as_text=True)
+        self.assertIn(f'/projects#module-{module["id"]}', progress)
 
-        unlocked = self.client.get('/api/projects/module/00')
+        unlocked = self.client.get('/api/projects/module/03')
         self.assertEqual(unlocked.status_code, 200)
