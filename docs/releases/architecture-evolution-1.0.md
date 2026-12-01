@@ -14,10 +14,13 @@ and progress integrity.
 Evolution tag exists yet; the existing tags are `m5-complete`,
 `parallel-pathways-1.0.0`, `v1.1.0` and `v2.0`. Git refs cannot contain spaces,
 so the tag must use a normalised ref (proposed `architecture-release-1.0`) with
-that label in the annotated tag message. The approved closure source commit is
-`5da7b3d`; concurrent multi-model AI work is excluded. Tag creation is deferred
-until C-M9 passes, and any version bump must be recorded in
-`docs/RELEASE_STATUS.md` before publication. This draft does not claim release
+that label in the annotated tag message. The owner-approved closure source was
+`5da7b3d`; concurrent multi-model AI work is excluded. Because `5da7b3d`
+predates the CI-required lint and Tailwind fixes in `a384053`/`f9ee076`, the
+closure source must be re-approved at `f9ee076` or its successor before export
+and tagging (see `docs/RELEASE_STATUS.md`). Tag creation is deferred until C-M9
+passes, and any version bump must be recorded in `docs/RELEASE_STATUS.md` before
+publication. This draft does not claim release
 completion.
 
 ## What this release establishes

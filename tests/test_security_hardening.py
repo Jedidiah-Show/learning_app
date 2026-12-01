@@ -72,10 +72,13 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
         self.assertEqual(response.headers['X-Frame-Options'], 'SAMEORIGIN')
-        self.assertIn('Content-Security-Policy-Report-Only', response.headers)
-        self.assertIn('frame-ancestors', response.headers[
-            'Content-Security-Policy-Report-Only'
-        ])
+        self.assertNotIn('Content-Security-Policy-Report-Only', response.headers)
+        csp = response.headers.get('Content-Security-Policy')
+        self.assertIsNotNone(csp)
+        self.assertIn("default-src 'self'", csp)
+        self.assertIn("object-src 'none'", csp)
+        self.assertIn('frame-ancestors', csp)
+        self.assertIn('nonce-', csp)
 
     def test_csrf_guard_can_be_enabled_in_tests_and_checks_form_and_header_tokens(self):
         self.app.config['CSRF_ENABLED'] = True

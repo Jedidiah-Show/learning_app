@@ -216,6 +216,8 @@ Test:
 17. Verify worker failure and restart recovery.
 18. Keep judge submissions disabled until its container-capable execution host is verified.
 
+The AI worker now carries the multi-model AI provider configuration delivered by the concurrent multi-model work (DeepSeek/Gemini provider enablement, task/feature/pathway policies, model registry, quality scores and fallback attempts); deployment verification for milestone M3 remains outstanding.
+
 ### Exit Criteria
 
 - Every enabled process is deployed on a supported plan.
@@ -267,6 +269,8 @@ Test:
 - Backup and restore drill succeeds.
 - No critical data loss or schema mismatch occurs.
 - Readiness reports the expected state.
+
+Status (2026-12-01): the release-source migration graph is single-headed. On clean HEAD `f9ee076`, `flask db heads`, a fresh `flask db upgrade`, `flask db current` and `flask db check` all passed on SQLite (head `p4q5r6s7t8u9`; check reported no new upgrade operations; only SQLAlchemy foreign-key PRAGMA warnings). PostgreSQL/Neon fresh upgrade, the production-equivalent upgrade, the backup/restore drill and `/readyz` verification remain owner-dependent, so M4 / C-M4 remains NOT STARTED until those are demonstrated.
 
 **Owner dependency:** Neon access, backup permissions and production migration approval.
 

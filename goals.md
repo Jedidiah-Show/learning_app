@@ -172,6 +172,8 @@ Acceptance:
 - Scheduler responsibilities do not overlap destructively with other workers.
 - No enabled feature silently queues work to an unavailable process.
 
+Status advance (2026-12-01): the AI worker environment matrix now includes the multi-model provider configuration delivered by the concurrent multi-model work (DeepSeek/Gemini provider enablement, task/feature/pathway policies, model registry, quality scores and fallback attempts). Deployed-worker, heartbeat and live AI/ML job-processing evidence remain outstanding under milestone M3 (C-M3, NOT STARTED).
+
 ### G4 — Migration and Database Safety
 
 Establish a reliable database migration and recovery process.
@@ -195,6 +197,8 @@ Acceptance:
 - No critical schema discrepancy remains.
 - `/readyz` reports the expected migration state.
 - No migration is applied to production without an independently verified backup.
+
+Status advance (2026-12-01): the release-source migration graph has one intended head (`p4q5r6s7t8u9`), and a fresh SQLite upgrade/current/check cycle passed on clean HEAD `f9ee076` with no new upgrade operations. PostgreSQL/Neon verification, the production-equivalent upgrade, the backup/restore drill and `/readyz` migration-state confirmation remain outstanding under M4 (C-M4, NOT STARTED).
 
 ### G5 — End-to-End Integration and Regression Assurance
 

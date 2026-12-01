@@ -456,6 +456,13 @@ The AI worker must receive the configuration required for:
 - Worker identity.
 - Heartbeat and stale-lease thresholds.
 
+Multi-model provider configuration delivered by the concurrent multi-model work:
+
+- `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, `DEEPSEEK_FLASH_MODEL`, `DEEPSEEK_PRO_MODEL`.
+- `AI_PROVIDER_GEMINI_ENABLED`, `AI_PROVIDER_DEEPSEEK_ENABLED`, `AI_PROVIDER_OPENROUTER_ENABLED`.
+- `AI_MAX_FALLBACK_ATTEMPTS`.
+- `AI_TASK_POLICIES`, `AI_FEATURE_POLICIES`, `AI_PATHWAY_POLICIES`, `AI_MODEL_REGISTRY`, `AI_MODEL_QUALITY_SCORES`, `AI_MODEL_ENABLED`.
+
 The ML worker must receive:
 
 - Database connectivity.
@@ -549,6 +556,8 @@ Only enable authoritative submissions after all checks pass.
 ### Phase 2 completion
 
 AI, ML and scheduler are independently operational. Judge execution is either verified or explicitly remains disabled.
+
+The AI worker now carries the multi-model AI provider configuration delivered by the concurrent multi-model work (DeepSeek/Gemini provider enablement, task/feature/pathway policies, model registry, quality scores and fallback attempts). Live deployment and real AI/ML job processing evidence remain gated by milestone M3 (C-M3), which is NOT STARTED pending owner decisions.
 
 ---
 
@@ -676,6 +685,8 @@ Production migration requires:
 ### Phase 3 completion
 
 Production schema history and source migrations are reconciled, and the migration/recovery process is demonstrated.
+
+Phase 3 status (2026-12-01): on the clean release-source candidate HEAD `f9ee076` (which contains the post-approval CI fixes `a384053` and `f9ee076`), the migration graph is single-headed at `p4q5r6s7t8u9`. A fresh SQLite database passed `flask db upgrade` (reached `p4q5r6s7t8u9`), `flask db current` (matched the head) and `flask db check` ("No new upgrade operations detected"; SQLAlchemy foreign-key PRAGMA warnings only). PostgreSQL/Neon fresh upgrade, production-equivalent upgrade, backup/restore drill and `/readyz` migration-state verification remain owner-gated, so Phase 3 / M4 / C-M4 is not yet complete.
 
 ---
 
