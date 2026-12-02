@@ -2805,7 +2805,7 @@
         "title": "Blast radius first"
       },
       {
-        "example": "Instead of committing APP_API_KEY=sk-live-abcdef1234567890 in .env, fetch it from AWS Secrets Manager at boot and let a log filter print it as [REDACTED].",
+        "example": "Instead of committing APP_API_KEY=sk-REDACTED in .env, fetch it from AWS Secrets Manager at boot and let a log filter print it as [REDACTED].",
         "plain": "A secret should exist only inside the running process, fetched at startup from a secret manager or mounted by the platform. Never bake it into a container image or a build argument, because copies stay readable inside the image forever.",
         "title": "Injection, not storage"
       },

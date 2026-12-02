@@ -60,3 +60,25 @@ coverage/
 /tmp/
 /leetcode.png
 /=
+
+# Local secrets & credentials (defence in depth — .env* above covers .env files;
+# !.env.example keeps the template tracked)
+.envrc
+*.local
+.aws/
+.ssh/
+.netrc
+.npmrc
+.pypirc
+.kubeconfig
+kubeconfig
+*.token
+auth.json
+secrets.yml
+secrets.yaml
+secrets.json
+service_account.json
+
+# Tool caches (not secrets, but keep out of version control)
+.mypy_cache/
+.ruff_cache/
